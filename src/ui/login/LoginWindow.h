@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../schemas/Credential.h"
+
 #include <QDialog>
 #include <QLabel>
 #include <QTimer>
@@ -25,5 +27,5 @@ private slots:
     void checkPin();
 
 signals:
-    void loginSuccessful();
+    void loginSuccessful(const QVector<Credential>& credentials);
 };

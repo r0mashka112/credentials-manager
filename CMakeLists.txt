@@ -22,6 +22,18 @@ qt_add_executable(CredentialsManager
 
     src/schemas/Credential.h
 
+    src/services/DataLoader/DataLoader.h
+    src/services/DataLoader/DataLoader.cpp
+
+    src/crypto/core/AES256Decryptor.h
+    src/crypto/core/AES256Decryptor.cpp
+
+    src/crypto/helpers/CryptoHelpers.h
+    src/crypto/helpers/CryptoHelpers.cpp
+
+    static/data/credentials.aes
+    static/data/credentials.json
+
     ${RESOURCES}
 )
 
@@ -43,3 +55,18 @@ qt_generate_deploy_app_script(
     NO_UNSUPPORTED_PLATFORM_ERROR
 )
 install(SCRIPT ${deploy_script})
+
+find_package(OpenSSL REQUIRED)
+target_link_libraries(CredentialsManager PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+
+add_custom_command(TARGET CredentialsManager PRE_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        $<TARGET_FILE_DIR:CredentialsManager>/static/data
+)
+
+add_custom_command(TARGET CredentialsManager POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_SOURCE_DIR}/static/data
+        $<TARGET_FILE_DIR:CredentialsManager>/static/data
+    COMMENT "Copying static/data to build directory"
+)

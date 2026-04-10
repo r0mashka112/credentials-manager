@@ -16,8 +16,13 @@ int main(int argc, char *argv[])
     QObject::connect(
         &loginWindow,
         &LoginWindow::loginSuccessful,
-        [&]() {
+        [&](const QVector<Credential>& credentials) {
             mainWindow = new MainWindow();
+
+            for (const auto& cred : credentials) {
+                mainWindow->addCredentialRow(cred.url, cred.login, cred.password);
+            }
+
             mainWindow->show();
         }
     );

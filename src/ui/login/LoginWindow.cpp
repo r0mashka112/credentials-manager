@@ -1,4 +1,6 @@
-#include "LoginWindow.h"
+#include "./LoginWindow.h"
+#include "../../crypto/helpers/CryptoHelpers.h"
+#include "../../services/DataLoader/Dataloader.h"
 
 LoginWindow::LoginWindow(QWidget *parent)
     : QDialog(parent)
@@ -72,9 +74,16 @@ void LoginWindow::checkPin()
     pinInput->setEnabled(false);
     messageLabel->setText("Checking PIN...");
 
-    if (pin == "1234") {
+    // Генерируем ключ из пин-кода
+    QByteArray masterKey = CryptoHelpers::generateAESKeyFromPIN(pin);
+
+    // Пытаемся загрузить и расшифровать файл
+    DataLoader loader;
+    bool success = loader.loadDataFromFile(loader.getAbsolutePathToFile(), masterKey);
+
+    if (success) {
         messageLabel->setText("Access granted!");
-        emit loginSuccessful();
+        emit loginSuccessful(loader.getCredentials());
         QTimer::singleShot(1000, this, &QDialog::accept);
     } else {
         loginButton->setEnabled(true);
