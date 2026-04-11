@@ -5,14 +5,13 @@
 #include <QString>
 #include <QVector>
 #include <QByteArray>
-#include <QCoreApplication>
 
 class DataLoader {
 public:
     /*
      * Получает абсолютный путь до зашифрованного файла.
      */
-    QString getAbsolutePathToFile();
+    static QString defaultFilePath();
 
     /*
      * Загружает и расшифровывает файл с учётными данными.
@@ -20,18 +19,11 @@ public:
      * @param key - 256-битный ключ для расшифровки
      * @return true в случае успеха, false при ошибке
      */
-    bool loadDataFromFile(const QString& filePath, const QByteArray& key);
-
-    /*
-     * Возвращает список загруженных учётных данных.
-     */
-    QVector<Credential> getCredentials() const;
+    QVector<Credential> loadDataFromFile(const QString& filePath, const QByteArray& key) const;
 
 private:
-    QVector<Credential> m_credentials;
-
     /*
      * Парсит JSON из расшифрованных данных.
      */
-    bool parseJson(const QByteArray& jsonData);
+    QVector<Credential> parseJson(const QByteArray& jsonData) const;
 };

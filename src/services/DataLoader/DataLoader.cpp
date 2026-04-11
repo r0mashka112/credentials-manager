@@ -2,77 +2,73 @@
 #include "../../crypto/core/AES256Decryptor.h"
 
 #include <QFile>
-#include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QJsonDocument>
+#include <QCoreApplication>
 
-QString DataLoader::getAbsolutePathToFile()
+QString DataLoader::defaultFilePath()
 {
-    return QCoreApplication::applicationDirPath() + "/static/data/credentials.aes";
+    return QCoreApplication::applicationDirPath() + QStringLiteral("/static/data/credentials.aes");
 }
 
-bool DataLoader::loadDataFromFile(const QString &filePath, const QByteArray &key)
+QVector<Credential> DataLoader::loadDataFromFile(const QString &filePath, const QByteArray &key) const
 {
     QFile file(filePath);
     if (!file.exists() || !file.open(QIODevice::ReadOnly)) {
-        return false;
+        return {};
     }
 
     QByteArray iv = file.read(16);
     if (iv.size() != 16) {
-        return false;
+        return {};
     }
 
     AES256Decryptor decryptor;
     if (!decryptor.initDecrypt(key, iv)) {
-        return false;
+        return {};
     }
 
     QByteArray decryptedData;
+
     while (!file.atEnd()) {
-        QByteArray encryptedBlock = file.read(4096);
-        if (encryptedBlock.isEmpty()) break;
+        QByteArray block = file.read(4096);
+        if (block.isEmpty()) break;
 
-        QByteArray decryptedBlock = decryptor.decryptBlock(encryptedBlock);
-        if (decryptedBlock.isEmpty()) return false;
+        QByteArray decrypted = decryptor.decryptBlock(block);
+        if (decrypted.isEmpty()) return {};
 
-        decryptedData.append(decryptedBlock);
+        decryptedData.append(decrypted);
     }
 
     decryptedData.append(decryptor.finalizeDecrypt());
+
     return parseJson(decryptedData);
 }
 
-bool DataLoader::parseJson(const QByteArray &jsonData)
+QVector<Credential> DataLoader::parseJson(const QByteArray &jsonData) const
 {
-    QJsonDocument doc = QJsonDocument::fromJson(jsonData);
-    if (!doc.isObject()) {
-        return false;
+    const QJsonDocument doc = QJsonDocument::fromJson(jsonData);
+    if (!doc.isObject()) return {};
+
+    const QJsonObject root = doc.object();
+    const QJsonValue credsVal = root.value(QStringLiteral("credentials"));
+    if (!credsVal.isArray()) return {};
+
+    const QJsonArray array = credsVal.toArray();
+
+    QVector<Credential> credentials;
+    credentials.reserve(array.size());
+
+    for (const QJsonValue& value : array) {
+        const QJsonObject obj = value.toObject();
+
+        credentials.append({
+            obj.value(QStringLiteral("url")).toString(),
+            obj.value(QStringLiteral("login")).toString().toUtf8(),
+            obj.value(QStringLiteral("password")).toString().toUtf8()
+        });
     }
 
-    QJsonObject rootObj = doc.object();
-    if (!rootObj.contains("credentials") || !rootObj["credentials"].isArray()) {
-        return false;
-    }
-
-    QJsonArray array = rootObj["credentials"].toArray();
-
-
-    for (const QJsonValue& value : qAsConst(array)) {
-        QJsonObject obj = value.toObject();
-
-        Credential cred;
-        cred.url = obj["url"].toString();
-        cred.login = obj["login"].toString();
-        cred.password = obj["password"].toString();
-
-        m_credentials.append(cred);
-    }
-
-    return true;
-}
-
-QVector<Credential> DataLoader::getCredentials() const
-{
-    return m_credentials;
+    return credentials;
 }

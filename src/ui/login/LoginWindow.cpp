@@ -1,8 +1,7 @@
 #include "./LoginWindow.h"
 #include "../../crypto/helpers/CryptoHelpers.h"
-#include "../../services/DataLoader/Dataloader.h"
 
-LoginWindow::LoginWindow(QWidget *parent)
+LoginWindow::LoginWindow(Mode mode, QWidget *parent)
     : QDialog(parent)
 {
     this->setWindowTitle("Login");
@@ -17,7 +16,12 @@ LoginWindow::LoginWindow(QWidget *parent)
     QVBoxLayout *containerLayout = new QVBoxLayout(container);
 
     // Сообщение
-    messageLabel = new QLabel("Enter master PIN to unlock", container);
+    messageLabel = new QLabel(
+        mode == Mode::UnlockVault ?
+            QStringLiteral("Enter master PIN to unlock") :
+            QStringLiteral("Enter PIN to reveal"),
+        container
+    );
     messageLabel->setAlignment(Qt::AlignCenter);
     messageLabel->setMinimumWidth(200);
     messageLabel->setWordWrap(true);
@@ -67,29 +71,21 @@ void LoginWindow::onPinTextChanged(const QString& text)
 
 void LoginWindow::checkPin()
 {
-    QString pin = pinInput->text();
+    if (!loginButton->isEnabled()) return;
 
-    // Блокируем интерфейс на время проверки
     loginButton->setEnabled(false);
     pinInput->setEnabled(false);
-    messageLabel->setText("Checking PIN...");
+    messageLabel->setText(QStringLiteral("Verifying..."));
 
-    // Генерируем ключ из пин-кода
-    QByteArray masterKey = CryptoHelpers::generateAESKeyFromPIN(pin);
+    const QByteArray key = CryptoHelpers::generateFirstLayerKey(pinInput->text());
+    emit pinEntered(key);
+}
 
-    // Пытаемся загрузить и расшифровать файл
-    DataLoader loader;
-    bool success = loader.loadDataFromFile(loader.getAbsolutePathToFile(), masterKey);
-
-    if (success) {
-        messageLabel->setText("Access granted!");
-        emit loginSuccessful(loader.getCredentials());
-        QTimer::singleShot(1000, this, &QDialog::accept);
-    } else {
-        loginButton->setEnabled(true);
-        pinInput->setEnabled(true);
-        pinInput->clear();
-        pinInput->setFocus();
-        messageLabel->setText("Invalid PIN. Please try again.");
-    }
+void LoginWindow::onInvalidPin()
+{
+    loginButton->setEnabled(true);
+    pinInput->setEnabled(true);
+    pinInput->clear();
+    pinInput->setFocus();
+    messageLabel->setText(QStringLiteral("Invalid PIN or corrupted vault"));
 }

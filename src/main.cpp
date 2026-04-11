@@ -1,5 +1,6 @@
 #include "./ui/main/MainWindow.h"
 #include "./ui/login/LoginWindow.h"
+#include "./services/DataLoader/DataLoader.h"
 
 #include <QIcon>
 #include <QApplication>
@@ -10,27 +11,31 @@ int main(int argc, char *argv[])
 
     a.setWindowIcon(QIcon(":/static/images/icon.png"));
 
-    LoginWindow loginWindow;
     MainWindow *mainWindow = nullptr;
+    auto* loginWindow = new LoginWindow(LoginWindow::Mode::UnlockVault);
 
     QObject::connect(
-        &loginWindow,
-        &LoginWindow::loginSuccessful,
-        [&](const QVector<Credential>& credentials) {
-            mainWindow = new MainWindow();
-
-            for (const auto& cred : credentials) {
-                mainWindow->addCredentialRow(cred.url, cred.login, cred.password);
+        loginWindow,
+        &LoginWindow::pinEntered,
+        [&](const QByteArray& key)
+        {
+            DataLoader loader;
+            auto creds = loader.loadDataFromFile(DataLoader::defaultFilePath(), key);
+            if (creds.isEmpty())
+            {
+                loginWindow->onInvalidPin();
+                return;
             }
 
+            loginWindow->accept();
+
+            mainWindow = new MainWindow();
+            mainWindow->setCredentials(creds);
             mainWindow->show();
         }
     );
 
-    loginWindow.show();
+    loginWindow->show();
 
-    int result = a.exec();
-
-    delete mainWindow;
-    return result;
+    return a.exec();
 }

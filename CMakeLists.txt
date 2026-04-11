@@ -17,10 +17,8 @@ qt_add_executable(CredentialsManager
     src/ui/login/LoginWindow.h
     src/ui/login/LoginWindow.cpp
 
-    src/ui/common/RevealButton.h
-    src/ui/common/RevealButton.cpp
-
     src/schemas/Credential.h
+    src/schemas/Credential.cpp
 
     src/services/DataLoader/DataLoader.h
     src/services/DataLoader/DataLoader.cpp

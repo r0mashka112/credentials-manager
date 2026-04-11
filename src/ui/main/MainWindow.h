@@ -1,19 +1,13 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
-#include "../common/RevealButton.h"
+#include "../../schemas/Credential.h"
 
+#include <QTimer>
+#include <QLabel>
 #include <QMainWindow>
 #include <QLineEdit>
 #include <QTableWidget>
-#include <QHeaderView>
-#include <QMap>
-#include <QLabel>
-#include <QVBoxLayout>
-#include <QTimer>
-#include <QToolTip>
-#include <QClipboard>
-#include <QApplication>
 
 class MainWindow : public QMainWindow
 {
@@ -22,20 +16,28 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
 
-    void addCredentialRow(const QString& website, const QString& login, const QString& password);
+    void setCredentials(const QVector<Credential>& credentials);
 
 private:
-    QLineEdit *filterInput;
-    QTableWidget *credentialsTable;
+    struct CredentialRow {
+        QLabel* loginLabel = nullptr;
+        QLabel* passLabel = nullptr;
+        QTimer* loginTimer = nullptr;
+        QTimer* passTimer = nullptr;
+    };
 
-    QMap<int, QString> m_loginData;
-    QMap<int, QString> m_passwordData;
-    QMap<QString, QLabel*> m_labelMap;
-    QMap<RevealButton*, QTimer*> m_revealTimers;
+    QLineEdit *m_filterInput;
+    QTableWidget *m_credentialsTable;
+
+    QVector<CredentialRow> m_rows;
+    QVector<Credential> m_credentials;
+
+    void onEyeClicked(int row, bool isLogin);
+    void addCredentialRow(const Credential& cred);
+    void revealSecret(const QString& text, int row, bool isLogin);
 
 private slots:
     void filterTable(const QString &text);
-    void onEyeClicked();
 };
 
 #endif // MAINWINDOW_H

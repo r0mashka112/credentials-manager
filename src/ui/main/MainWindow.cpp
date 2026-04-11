@@ -1,5 +1,37 @@
 #include "./MainWindow.h"
-#include "../common/RevealButton.h"
+#include "../login/LoginWindow.h"
+
+#include <QTimer>
+#include <QClipboard>
+#include <QHeaderView>
+#include <QVBoxLayout>
+#include <QApplication>
+
+static QPushButton* makeRevealButton(QWidget* parent)
+{
+    auto* btn = new QPushButton(QStringLiteral("👁"), parent);
+    btn->setFixedSize(24, 24);
+    btn->setCursor(Qt::PointingHandCursor);
+    return btn;
+}
+
+static QWidget* makeSecretCell(QLabel*& outLabel, QPushButton*& outButton, QWidget* parent)
+{
+    QWidget* cell = new QWidget(parent);
+    QHBoxLayout* layout = new QHBoxLayout(cell);
+    layout->setContentsMargins(2, 2, 2, 2);
+    layout->setSpacing(2);
+
+    outLabel = new QLabel(QStringLiteral("••••••"), cell);
+    outLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+
+    outButton = makeRevealButton(cell);
+
+    layout->addWidget(outLabel);
+    layout->addWidget(outButton);
+
+    return cell;
+}
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -9,166 +41,117 @@ MainWindow::MainWindow(QWidget *parent)
 
     // Центральный виджет
     QWidget *central = new QWidget(this);
+    QVBoxLayout *mainLayout = new QVBoxLayout(central);
     setCentralWidget(central);
 
-    QVBoxLayout *mainLayout = new QVBoxLayout(central);
-
     // Поле фильтрации
-    filterInput = new QLineEdit(central);
-    filterInput->setPlaceholderText("Filter by website...");
-    filterInput->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    mainLayout->addWidget(filterInput);
+    m_filterInput = new QLineEdit(central);
+    m_filterInput->setPlaceholderText("Filter by website...");
+    m_filterInput->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    mainLayout->addWidget(m_filterInput);
 
     // Таблица учётных данных
-    QStringList headers = {"Website", "Login", "Password"};
-
-    credentialsTable = new QTableWidget(0, 3, central);
-    credentialsTable->setHorizontalHeaderLabels(headers);
-    credentialsTable->verticalHeader()->setVisible(false);
-    credentialsTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    credentialsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    credentialsTable->setSelectionMode(QAbstractItemView::NoSelection);
-    credentialsTable->setFocusPolicy(Qt::NoFocus);
-    credentialsTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    credentialsTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    credentialsTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
-
-    mainLayout->addWidget(credentialsTable);
-
-    addCredentialRow("https://google.com", "user1@gmail.com", "pass123");
-    addCredentialRow("https://github.com", "dev_user", "github_pass");
-    addCredentialRow("https://stackoverflow.com", "coder123", "stack_pass");
+    m_credentialsTable = new QTableWidget(0, 3, central);
+    m_credentialsTable->setHorizontalHeaderLabels({
+        QStringLiteral("Website"),
+        QStringLiteral("Login"),
+        QStringLiteral("Password")
+    });
+    m_credentialsTable->verticalHeader()->setVisible(false);
+    m_credentialsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_credentialsTable->setSelectionMode(QAbstractItemView::NoSelection);
+    m_credentialsTable->setFocusPolicy(Qt::NoFocus);
+    m_credentialsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    mainLayout->addWidget(m_credentialsTable);
 
     // Связь фильтрации
-    connect(filterInput, &QLineEdit::textChanged, this, &MainWindow::filterTable);
+    connect(m_filterInput, &QLineEdit::textChanged, this, &MainWindow::filterTable);
 }
 
-void MainWindow::addCredentialRow(const QString& website, const QString& login, const QString& password)
+void MainWindow::setCredentials(const QVector<Credential>& credentials)
 {
-    int row = credentialsTable->rowCount();
-    credentialsTable->insertRow(row);
+    m_credentials = credentials;
+    m_rows.clear();
+    m_credentialsTable->setRowCount(0);
 
-    m_loginData[row] = login;
-    m_passwordData[row] = password;
-
-    // Website
-    QTableWidgetItem *websiteWidget = new QTableWidgetItem(website);
-    credentialsTable->setItem(row, 0, websiteWidget);
-
-    // Login с кнопкой
-    QWidget* loginCell = new QWidget();
-    QHBoxLayout *loginLayout = new QHBoxLayout(loginCell);
-    loginLayout->setContentsMargins(2, 2, 2, 2);
-    loginLayout->setSpacing(2);
-
-    QLabel *loginLabel = new QLabel(
-        QString(login.length(), QChar(0x2022))
-    );
-    loginLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-
-    // Сохраняем лейбл в мап по уникальному ключу
-    QString loginKey = QString("login_%1").arg(row);
-    m_labelMap[loginKey] = loginLabel;
-
-    RevealButton *loginButton = new RevealButton();
-    loginButton->setProperty("row", row);
-    loginButton->setProperty("type", "login");
-    loginButton->setProperty("revealed", false);
-    connect(loginButton, &RevealButton::clicked, this, &MainWindow::onEyeClicked);
-
-    loginLayout->addWidget(loginLabel);
-    loginLayout->addWidget(loginButton);
-    credentialsTable->setCellWidget(row, 1, loginCell);
-
-    // Password с кнопкой
-    QWidget *passWidget = new QWidget();
-    QHBoxLayout* passLayout = new QHBoxLayout(passWidget);
-    passLayout->setContentsMargins(2, 2, 2, 2);
-    passLayout->setSpacing(2);
-
-    QLabel *passLabel = new QLabel(
-        QString(login.length(), QChar(0x2022))
-        );
-    passLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-
-    // Сохраняем лейбл в мап по уникальному ключу
-    QString passKey = QString("password_%1").arg(row);
-    m_labelMap[passKey] = passLabel;
-
-    RevealButton *passButton = new RevealButton();
-    passButton->setProperty("row", row);
-    passButton->setProperty("type", "password");
-    passButton->setProperty("revealed", false);
-    connect(passButton, &RevealButton::clicked, this, &MainWindow::onEyeClicked);
-
-    passLayout->addWidget(passLabel);
-    passLayout->addWidget(passButton);
-    credentialsTable->setCellWidget(row, 2, passWidget);
+    for (const auto& cred : qAsConst(m_credentials))
+        addCredentialRow(cred);
 }
 
-void MainWindow::onEyeClicked()
+void MainWindow::addCredentialRow(const Credential& cred)
 {
-    RevealButton* btn = qobject_cast<RevealButton*>(sender());
-    if (!btn) return;
+    const int row = m_credentialsTable->rowCount();
+    m_credentialsTable->insertRow(row);
+    m_credentialsTable->setItem(row, 0, new QTableWidgetItem(cred.url));
 
-    int row = btn->property("row").toInt();
-    QString type = btn->property("type").toString();
-    bool revealed = btn->property("revealed").toBool();
+    CredentialRow rowData;
+    QPushButton* loginBtn = nullptr;
+    QPushButton* passBtn  = nullptr;
 
-    // Формируем ключ для поиска лейбла
-    QString key = QString("%1_%2").arg(type).arg(row);
-    QLabel* label = m_labelMap.value(key, nullptr);
-    if (!label) return;
+    m_credentialsTable->setCellWidget(row, 1, makeSecretCell(rowData.loginLabel, loginBtn, nullptr));
+    m_credentialsTable->setCellWidget(row, 2, makeSecretCell(rowData.passLabel,  passBtn,  nullptr));
+    m_rows.append(rowData);
 
-    QString realText = (type == "login") ? m_loginData[row] : m_passwordData[row];
+    connect(loginBtn, &QPushButton::clicked, this, [this, row]() { onEyeClicked(row, true);  });
+    connect(passBtn,  &QPushButton::clicked, this, [this, row]() { onEyeClicked(row, false); });
+}
 
-    if (revealed) {
-        // Скрываем обратно — показываем точки
-        label->setText(QString(realText.length(), QChar(0x2022)));
-        btn->setProperty("revealed", false);
+void MainWindow::onEyeClicked(int row, bool isLogin)
+{
+    auto* loginWindow  = new LoginWindow(LoginWindow::Mode::Reveal, this);
 
-        // Останавливаем и удаляем таймер
-        if (m_revealTimers.contains(btn)) {
-            m_revealTimers[btn]->stop();
-            delete m_revealTimers.take(btn);
-        }
-    } else {
-        // Показываем реальный текст
-        label->setText(realText);
-        btn->setProperty("revealed", true);
+    connect(loginWindow, &LoginWindow::pinEntered, this, [this, loginWindow, row, isLogin](const QByteArray& key) {
+        const QString text = isLogin ?
+            m_credentials[row].decryptLogin(key) :
+            m_credentials[row].decryptPassword(key);
 
-        // Копируем в буфер обмена
-        QClipboard *clipboard = QApplication::clipboard();
-        clipboard->setText(realText);
+        if (text.isEmpty()) { loginWindow->onInvalidPin(); return; }
 
-        // Показываем всплывающую подсказку
-        QString message = (type == "login") ? "Login copied" : "Password copied";
-        QToolTip::showText(btn->mapToGlobal(QPoint(0, -30)), message);
+        loginWindow->accept();
+        revealSecret(text, row, isLogin);
+    });
+    connect(loginWindow, &QDialog::finished, loginWindow, &QObject::deleteLater);
 
-        // Создаём таймер для автоматического скрытия
-        QTimer *timer = new QTimer(this);
-        timer->setSingleShot(true);
-        m_revealTimers[btn] = timer;
+    loginWindow->exec();
+}
 
-        connect(timer, &QTimer::timeout, this, [this, btn, row, type]() {
-            QString key = QString("%1_%2").arg(type).arg(row);
-            QLabel* lbl = m_labelMap.value(key, nullptr);
-            if (lbl) {
-                QString realText = (type == "login") ? m_loginData[row] : m_passwordData[row];
-                lbl->setText(QString(realText.length(), QChar(0x2022)));
-            }
-            btn->setProperty("revealed", false);
-            m_revealTimers.remove(btn);
-        });
+void MainWindow::revealSecret(const QString& text, int row, bool isLogin)
+{
+    if (row < 0 || row >= m_rows.size()) return;
 
-        timer->start(500);
+    CredentialRow& rowData = m_rows[row];
+    QLabel*  label = isLogin ? rowData.loginLabel : rowData.passLabel;
+    QTimer*& timer = isLogin ? rowData.loginTimer  : rowData.passTimer;
+
+    label->setText(text);
+    QApplication::clipboard()->setText(text);
+
+    // Перезапуск таймера если уже раскрыт
+    if (timer) {
+        timer->stop();
+        timer->deleteLater();
     }
+
+    timer = new QTimer(this);
+    timer->setSingleShot(true);
+
+    connect(timer, &QTimer::timeout, this, [this, row, isLogin]() {
+        CredentialRow& rd = m_rows[row];
+        QTimer*& timer = isLogin ? rd.loginTimer : rd.passTimer;
+        QLabel* label = isLogin ? rd.loginLabel : rd.passLabel;
+
+        label->setText(QStringLiteral("••••••"));
+        timer->deleteLater();
+        timer = nullptr;
+    });
+
+    timer->start(3000);
 }
 
 void MainWindow::filterTable(const QString &text)
 {
-    for (int i = 0; i < credentialsTable->rowCount(); ++i) {
-        bool match = credentialsTable->item(i, 0)->text().contains(text, Qt::CaseInsensitive);
-        credentialsTable->setRowHidden(i, !match);
+    for (int i = 0; i < m_credentialsTable->rowCount(); ++i) {
+        const bool match = m_credentialsTable->item(i, 0)->text().contains(text, Qt::CaseInsensitive);
+        m_credentialsTable->setRowHidden(i, !match);
     }
 }

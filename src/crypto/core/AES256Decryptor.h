@@ -1,18 +1,11 @@
 #pragma once
 
-#include <QString>
+#include <memory>
 #include <QByteArray>
 #include <openssl/evp.h>
 
 class AES256Decryptor {
 public:
-    AES256Decryptor();
-    ~AES256Decryptor();
-
-    // Запрет копирования
-    AES256Decryptor(const AES256Decryptor&) = delete;
-    AES256Decryptor& operator=(const AES256Decryptor&) = delete;
-
     /*
      * Инициализация для расшифровки.
      * @param key - 256-битный ключ (32 байта)
@@ -34,11 +27,10 @@ public:
      */
     QByteArray finalizeDecrypt();
 
-    /*
-     * Очистка контекста.
-     */
-    void reset();
-
 private:
-    EVP_CIPHER_CTX* m_ctx;
+    struct EvpDeleter {
+        void operator()(EVP_CIPHER_CTX* ctx) const { EVP_CIPHER_CTX_free(ctx); }
+    };
+
+    std::unique_ptr<EVP_CIPHER_CTX, EvpDeleter> m_ctx{EVP_CIPHER_CTX_new()};
 };

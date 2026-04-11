@@ -1,10 +1,7 @@
 #pragma once
 
-#include "../../schemas/Credential.h"
-
 #include <QDialog>
 #include <QLabel>
-#include <QTimer>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -14,18 +11,22 @@ class LoginWindow : public QDialog {
     Q_OBJECT
 
 public:
-    explicit LoginWindow(QWidget *parent = nullptr);
-    ~LoginWindow() = default;
+    enum class Mode { UnlockVault, Reveal };
+
+    explicit LoginWindow(Mode mode, QWidget* parent = nullptr);
+
+    void onInvalidPin();
 
 private:
     QLabel *messageLabel;
     QLineEdit *pinInput;
     QPushButton *loginButton;
 
-private slots:
-    void onPinTextChanged(const QString& text);
     void checkPin();
 
+private slots:
+    void onPinTextChanged(const QString& text);
+
 signals:
-    void loginSuccessful(const QVector<Credential>& credentials);
+    void pinEntered(const QByteArray& key);
 };
