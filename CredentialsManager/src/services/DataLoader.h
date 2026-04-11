@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../schemas/Credential.h"
+#include "../schemas/Credential.h"
 
 #include <QString>
 #include <QVector>

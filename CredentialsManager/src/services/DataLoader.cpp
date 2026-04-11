@@ -1,5 +1,5 @@
 #include "./DataLoader.h"
-#include "../../crypto/core/AES256Decryptor.h"
+#include "../crypto/core/AES256Decryptor.h"
 
 #include <QFile>
 #include <QJsonArray>

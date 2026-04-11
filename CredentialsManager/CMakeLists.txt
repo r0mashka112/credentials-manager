@@ -21,14 +21,17 @@ qt_add_executable(CredentialsManager
     src/schemas/Credential.h
     src/schemas/Credential.cpp
 
-    src/services/DataLoader/DataLoader.h
-    src/services/DataLoader/DataLoader.cpp
+    src/services/DataLoader.h
+    src/services/DataLoader.cpp
 
     src/crypto/core/AES256Decryptor.h
     src/crypto/core/AES256Decryptor.cpp
 
     src/crypto/helpers/CryptoHelpers.h
     src/crypto/helpers/CryptoHelpers.cpp
+
+    src/security/AntiDebug.h
+    src/security/AntiDebug.cpp
 
     static/data/credentials.aes
     static/data/credentials.json

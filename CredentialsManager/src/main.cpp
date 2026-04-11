@@ -1,33 +1,21 @@
 #include "./ui/main/MainWindow.h"
 #include "./ui/login/LoginWindow.h"
-#include "./services/DataLoader/DataLoader.h"
+#include "./security/AntiDebug.h"
+#include "./services/DataLoader.h"
 
 #include <windows.h>
+#include <tlhelp32.h>
 #include <QIcon>
-#include <QMessageBox>
 #include <QApplication>
-
-// Функция для проверки отладчика
-bool checkDebugger() {
-    if (IsDebuggerPresent()) {
-        QMessageBox::critical(
-            nullptr,
-            "Security Alert",
-            "Debugger detected! Application will be closed."
-        );
-
-        return true;
-    }
-    return false;
-}
 
 int main(int argc, char *argv[])
 {
-    QApplication a(argc, argv);
-
-    if (checkDebugger()) {
-        return 0;
+    // Проверка безопасности
+    if (!Security::checkAntiDebug()) {
+        return 1;
     }
+
+    QApplication a(argc, argv);
 
     a.setWindowIcon(QIcon(":/static/images/icon.png"));
 
@@ -40,7 +28,12 @@ int main(int argc, char *argv[])
         [&](const QByteArray& key)
         {
             DataLoader loader;
-            auto creds = loader.loadDataFromFile(DataLoader::defaultFilePath(), key);
+
+            auto creds = loader.loadDataFromFile(
+                DataLoader::defaultFilePath(),
+                key
+            );
+
             if (creds.isEmpty())
             {
                 loginWindow->onInvalidPin();
