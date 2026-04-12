@@ -30,11 +30,14 @@ qt_add_executable(CredentialsManager
     src/crypto/helpers/CryptoHelpers.h
     src/crypto/helpers/CryptoHelpers.cpp
 
-    src/security/AntiDebug.h
-    src/security/AntiDebug.cpp
+    src/security/AntiDebug/AntiDebug.h
+    src/security/AntiDebug/AntiDebug.cpp
 
+    src/security/IntegrityCheck/IntegrityCheck.h
+    src/security/IntegrityCheck/IntegrityCheck.cpp
+
+    static/data/integrity.sig
     static/data/credentials.aes
-    static/data/credentials.json
 
     ${RESOURCES}
 )
@@ -52,13 +55,20 @@ add_custom_command(TARGET CredentialsManager POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/static/data/credentials.aes"
         "${CMAKE_BINARY_DIR}/static/data/credentials.aes"
-    COMMENT "Copying vault file to build directory"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/static/data/integrity.sig"
+        "${CMAKE_BINARY_DIR}/static/data/integrity.sig"
+    COMMENT "Copying static/data files to build directory"
 )
 
 # ===== Deploy Qt библиотек =====
 if(WINDEPLOYQT_EXECUTABLE AND WIN32)
     add_custom_command(TARGET CredentialsManager POST_BUILD
-        COMMAND ${WINDEPLOYQT_EXECUTABLE} --no-translations --no-system-d3d-compiler --no-opengl-sw "$<TARGET_FILE:CredentialsManager>"
+        COMMAND ${WINDEPLOYQT_EXECUTABLE}
+            --no-translations
+            --no-system-d3d-compiler
+            --no-opengl-sw
+            "$<TARGET_FILE:CredentialsManager>"
         COMMENT "Running windeployqt"
     )
 endif()

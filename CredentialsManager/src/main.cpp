@@ -1,29 +1,46 @@
 #include "./ui/main/MainWindow.h"
 #include "./ui/login/LoginWindow.h"
-#include "./security/AntiDebug.h"
 #include "./services/DataLoader.h"
+#include "./security/AntiDebug/AntiDebug.h"
+#include "./security/IntegrityCheck/IntegrityCheck.h"
 
 #include <windows.h>
-#include <tlhelp32.h>
 #include <QIcon>
+#include <QFile>
 #include <QApplication>
 
 int main(int argc, char *argv[])
 {
-    // Проверка безопасности
+    // 1. Проверка безопасности
     if (!Security::checkAntiDebug()) {
         return 1;
     }
 
     QApplication a(argc, argv);
 
+    // Служебный режим только для генерации контрольной суммы
+    if (QCoreApplication::arguments().contains("--generate-sig"))
+        return Security::generateSignature() ? 0 : 1;
+
+    // 2. Проверка целостности .text сегмента
+    if (!Security::checkTextSegmentIntegrity()) {
+        MessageBoxW(
+            NULL,
+            L"Application has been modified!\nIntegrity check failed.",
+            L"Security Alert",
+            MB_OK | MB_ICONERROR
+        );
+
+        return 1;
+    }
+
     a.setWindowIcon(QIcon(":/static/images/icon.png"));
 
     MainWindow *mainWindow = nullptr;
-    auto* loginWindow = new LoginWindow(LoginWindow::Mode::UnlockVault);
+    LoginWindow loginWindow(LoginWindow::Mode::UnlockVault);
 
     QObject::connect(
-        loginWindow,
+        &loginWindow,
         &LoginWindow::pinEntered,
         [&](const QByteArray& key)
         {
@@ -36,11 +53,11 @@ int main(int argc, char *argv[])
 
             if (creds.isEmpty())
             {
-                loginWindow->onInvalidPin();
+                loginWindow.onInvalidPin();
                 return;
             }
 
-            loginWindow->accept();
+            loginWindow.accept();
 
             mainWindow = new MainWindow();
             mainWindow->setCredentials(creds);
@@ -48,7 +65,7 @@ int main(int argc, char *argv[])
         }
     );
 
-    loginWindow->show();
+    loginWindow.show();
 
     return a.exec();
 }
